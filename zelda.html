@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Zelda-Like Game</title>
+  <style>
+    canvas { border: 1px solid black; }
+    body { display: flex; flex-direction: column; align-items: center; }
+    p { font-family: Arial; }
+  </style>
+</head>
+<body>
+  <h2>Zelda-Like Game</h2>
+  <p>Arrow keys to move, Space to attack, Collect hearts!</p>
+  <canvas id="gameCanvas" width="800" height="400"></canvas>
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // Game objects
+    const player = { x: 400, y: 200, width: 20, height: 20, speed: 5, health: 3, attack: false };
+    const enemies = [
+      { x: 100, y: 100, width: 20, height: 20, speed: 2, health: 1 },
+      { x: 600, y: 300, width: 20, height: 20, speed: 2, health: 1 }
+    ];
+    const items = [{ x: 300, y: 150, width: 15, height: 15, type: 'heart' }];
+    const map = [
+      { x: 0, y: 0, width: 800, height: 20 }, // Top wall
+      { x: 0, y: 380, width: 800, height: 20 }, // Bottom wall
+      { x: 0, y: 0, width: 20, height: 400 }, // Left wall
+      { x: 780, y: 0, width: 20, height: 400 } // Right wall
+    ];
+
+    // Keyboard controls
+    const keys = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false, ' ': false };
+    document.addEventListener('keydown', (e) => { if (keys.hasOwnProperty(e.key)) keys[e.key] = true; });
+    document.addEventListener('keyup', (e) => { if (keys.hasOwnProperty(e.key)) keys[e.key] = false; });
+
+    function update() {
+      // Move player
+      let newX = player.x, newY = player.y;
+      if (keys.ArrowUp) newY -= player.speed;
+      if (keys.ArrowDown) newY += player.speed;
+      if (keys.ArrowLeft) newX -= player.speed;
+      if (keys.ArrowRight) newX += player.speed;
+
+      // Check collisions with map
+      let canMove = true;
+      for (let wall of map) {
+        if (newX < wall.x + wall.width && newX + player.width > wall.x &&
+            newY < wall.y + wall.height && newY + player.height > wall.y) {
+          canMove = false;
+          break;
+        }
+      }
+      if (canMove) {
+        player.x = newX;
+        player.y = newY;
+      }
+
+      // Attack
+      if (keys[' ']) player.attack = true;
+      else player.attack = false;
+
+      // Move enemies toward player
+      for (let enemy of enemies) {
+        if (enemy.health <= 0) continue;
+        let dx = player.x - enemy.x;
+        let dy = player.y - enemy.y;
+        let dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist > 0) {
+          enemy.x += (dx / dist) * enemy.speed;
+          enemy.y += (dy / dist) * enemy.speed;
+        }
+
+        // Enemy-player collision
+        if (
+          player.x < enemy.x + enemy.width && player.x + player.width > enemy.x &&
+          player.y < enemy.y + enemy.height && player.y + player.height > enemy.y
+        ) {
+          player.health--;
+          enemy.x = Math.random() * (canvas.width - enemy.width);
+          enemy.y = Math.random() * (canvas.height - enemy.height);
+        }
+
+        // Attack collision
+        if (player.attack && 
+            player.x < enemy.x + enemy.width && player.x + player.width + 20 > enemy.x &&
+            player.y < enemy.y + enemy.height && player.y + player.height + 20 > enemy.y) {
+          enemy.health--;
+        }
+      }
+
+      // Collect items
+      for (let i = items.length - 1; i >= 0; i--) {
+        let item = items[i];
+        if (
+          player.x < item.x + item.width && player.x + player.width > item.x &&
+          player.y < item.y + item.height && player.y + player.height > item.y
+        ) {
+          if (item.type === 'heart') player.health++;
+          items.splice(i, 1);
+        }
+      }
+
+      // Game over
+      if (player.health <= 0) {
+        alert('Game Over! Refresh to restart.');
+        player.health = 0;
+      }
+    }
+
+    function draw() {
+      // Clear canvas
+      ctx.fillStyle = 'green';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Draw map (walls)
+      ctx.fillStyle = 'gray';
+      for (let wall of map) {
+        ctx.fillRect(wall.x, wall.y, wall.width, wall.height);
+      }
+
+      // Draw player
+      ctx.fillStyle = 'blue';
+      ctx.fillRect(player.x, player.y, player.width, player.height);
+      if (player.attack) {
+        ctx.fillStyle = 'red';
+        ctx.fillRect(player.x + player.width, player.y, 20, 20); // Sword
+      }
+
+      // Draw enemies
+      ctx.fillStyle = 'red';
+      for (let enemy of enemies) {
+        if (enemy.health > 0) ctx.fillRect(enemy.x, enemy.y, enemy.width, enemy.height);
+      }
+
+      // Draw items
+      ctx.fillStyle = 'pink';
+      for (let item of items) {
+        ctx.fillRect(item.x, item.y, item.width, item.height);
+      }
+
+      // Draw health
+      ctx.fillStyle = 'white';
+      ctx.font = '20px Arial';
+      ctx.fillText(`Health: ${player.health}`, 10, 30);
+    }
+
+    function gameLoop() {
+      update();
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    gameLoop();
+  </script>
+</body>
+</html>
